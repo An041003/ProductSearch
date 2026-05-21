@@ -1,0 +1,10 @@
+.venv
+__pycache__
+backups
+Docker-service
+FE/TVDL/node_modules
+FE/TVDL/dist
+.git
+data/raw
+data/processed/smoke
+*.pyc

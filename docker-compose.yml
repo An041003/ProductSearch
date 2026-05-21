@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rag-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-rag_product_search}
+      POSTGRES_USER: ${DB_USER:-rag_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-rag_password}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
+    volumes:
+      - rag_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-rag_user} -d ${DB_NAME:-rag_product_search}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rag-backend
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-rag_product_search}
+      DB_USER: ${DB_USER:-rag_user}
+      DB_PASSWORD: ${DB_PASSWORD:-rag_password}
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      DATA_DIR: /app/data
+      IMAGE_DIR: /app/data/images
+      INDEX_DIR: /app/data/indexes
+      FAISS_INDEX_PATH: /app/data/indexes/image_clip.faiss
+      PRODUCT_TEXT_INDEX_PATH: /app/data/indexes/product_text.faiss
+      CHUNK_TEXT_INDEX_PATH: /app/data/indexes/chunk_text.faiss
+      PRODUCT_ID_MAP_PATH: /app/data/indexes/product_id_map.json
+      CHUNK_ID_MAP_PATH: /app/data/indexes/chunk_id_map.json
+      DEVICE: cpu
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./FE/TVDL
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    container_name: rag-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  rag_postgres_data:
